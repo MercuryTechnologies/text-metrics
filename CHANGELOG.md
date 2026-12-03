@@ -1,3 +1,12 @@
+## Unreleased
+
+* Fixed out-of-bounds reads in `jaro`, `jaroWinkler`, `levenshtein`,
+  `levenshteinNorm`, `damerauLevenshtein`, `damerauLevenshteinNorm`, and
+  `hamming`. When the first argument of `jaro` or `jaroWinkler` was much
+  longer than the second, the function could read well past the end of the
+  second argument, which crashed the program with a segmentation fault if the
+  read crossed into unmapped memory. Results are unchanged.
+
 ## Text Metrics 0.3.3
 
 * Slightly optimized the `levenshtein` and `levenshteinNorm` functions. [PR

@@ -38,7 +38,8 @@ library
     if flag(dev)
         ghc-options:
             -Wall -Werror -Wredundant-constraints -Wpartial-fields
-            -Wunused-packages -haddock -Winvalid-haddock
+            -Wunused-packages -haddock -Winvalid-haddock -fcheck-prim-bounds
+            -O2
 
     else
         ghc-options: -O2 -Wall
