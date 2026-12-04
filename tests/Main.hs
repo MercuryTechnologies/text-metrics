@@ -11,8 +11,11 @@ import Test.QuickCheck
 
 import Data.Text.Metrics
 
+-- | 'T.copy' gives each generated value an array of exactly its own size,
+-- so the library, built with @-fcheck-prim-bounds@ under the @dev@ flag,
+-- aborts if a metric reads past the end of its input.
 instance Arbitrary Text where
-  arbitrary = T.pack <$> arbitrary
+  arbitrary = T.copy . T.pack <$> arbitrary
 
 main :: IO ()
 main = hspec spec
@@ -60,6 +63,10 @@ spec = do
     testPair damerauLevenshteinNorm "" "" (1 % 1)
   describe "hamming" $ do
     testSwap hamming
+    context "with inputs of equal length" $
+      it "only reads within its inputs" $
+        property $ \a ->
+          hamming a (T.copy (T.reverse a)) `seq` ()
     testPair hamming "karolin" "kathrin" (Just 3)
     testPair hamming "karolin" "kerstin" (Just 3)
     testPair hamming "1011101" "1001001" (Just 2)
@@ -71,6 +78,10 @@ spec = do
     testPair hamming "" "" (Just 0)
     testPair hamming "small" "big" Nothing
   describe "jaro" $ do
+    testInBounds jaro
+    context "when the first string is much longer than the second" $ do
+      testPair jaro (T.copy "abcdefghij") (T.copy "abc") (23 % 30)
+      testPair jaro (T.copy "Simferopol street 12") (T.copy "щёлкино") (0 % 1)
     testPair jaro "aa" "a" (5 % 6)
     testPair jaro "a" "aa" (5 % 6)
     testPair jaro "martha" "marhta" (17 % 18)
@@ -89,6 +100,8 @@ spec = do
     testPair jaro "a😀c" "abc" (7 % 9)
     testPair jaro "" "" (0 % 1)
   describe "jaroWinkler" $ do
+    testInBounds jaroWinkler
+    testPair jaroWinkler (T.copy "abcdefghij") (T.copy "abc") (251 % 300)
     testPair jaroWinkler "aa" "a" (17 % 20)
     testPair jaroWinkler "a" "aa" (17 % 20)
     testPair jaroWinkler "martha" "marhta" (173 % 180)
@@ -135,6 +148,15 @@ testSwap f = context "if we swap the arguments" $
   it "produces the same result" $
     property $ \a b ->
       f a b === f b a
+
+-- | Test that given function only reads within its inputs. Out-of-bounds
+-- reads abort only when the library is built with @-fcheck-prim-bounds@,
+-- as it is under the @dev@ flag.
+testInBounds :: (Text -> Text -> a) -> SpecWith ()
+testInBounds f =
+  it "only reads within its inputs" $
+    property $ \a b ->
+      f a b `seq` ()
 
 -- | Create spec for given metric function applying it to two 'Text' values
 -- and comparing the result with expected one.
